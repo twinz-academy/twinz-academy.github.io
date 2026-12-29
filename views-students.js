@@ -72,6 +72,7 @@ window.VIEWS.students = async function (main) {
           ${isAdmin ? `<button class="btn ghost sm" style="margin:2px" data-login="${s.id}">${s.user_id ? 'باسورد' : 'حساب'}</button>` : ''}
           ${isAdmin ? `<button class="btn ghost sm" style="margin:2px" data-edit="${s.id}">تعديل</button>` : ''}
           ${isOwner && s.active ? `<button class="btn ghost sm" style="margin:2px" data-pause="${s.id}">إيقاف</button>` : ''}
+          ${isOwner ? `<button class="btn ghost sm" style="margin:2px;color:var(--red)" data-del="${s.id}">حذف</button>` : ''}
           ${isOwner && !s.active ? `<button class="btn sm" style="margin:2px" data-resume="${s.id}">تفعيل</button>` : ''}</td>
       </tr>`).join('')}</tbody></table></div>
       <div class="row small muted" style="padding:10px 16px;border-top:1px solid var(--line)">${list.length} طالب</div>`;
