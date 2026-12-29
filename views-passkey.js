@@ -1,114 +1,54 @@
-/* Twinz Academy — v63: دخول بالبصمة (WebAuthn PRF) كطريقة إضافية، الباسورد يفضل شغال دايمًا */
+/* Twinz Academy — v70: دخول بالبصمة عبر Passkeys بتاعة Supabase (WebAuthn) */
 
 (function () {
-  const KEY = 'twinz_passkey_v1';
-  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const unb64 = (s) => {
-    const t = s.replace(/-/g, '+').replace(/_/g, '/');
-    const bin = atob(t + '==='.slice((t.length + 3) % 4));
-    const u = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return u;
-  };
-  const store = {
-    get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } },
-    set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} },
-    clear() { try { localStorage.removeItem(KEY); } catch (e) {} }
-  };
-  const supported = () => !!(window.PublicKeyCredential && navigator.credentials && window.crypto && crypto.subtle);
+  const supported = () => !!(window.PublicKeyCredential && navigator.credentials);
+  const skipKey = 'twinz_pk_skip_v2';
 
-  async function deriveKey(prfBytes, salt) {
-    const base = await crypto.subtle.importKey('raw', prfBytes, 'HKDF', false, ['deriveKey']);
-    return crypto.subtle.deriveKey(
-      { name: 'HKDF', hash: 'SHA-256', salt: salt, info: new TextEncoder().encode('twinz-passkey-v1') },
-      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  }
-
-  async function register() {
-    if (!supported()) return toast('جهازك أو المتصفح مش بيدعم البصمة', 'bad');
-    const me = S.me || {};
-    const salt = crypto.getRandomValues(new Uint8Array(32));
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-    let cred;
-    try {
-      cred = await navigator.credentials.create({
-        publicKey: {
-          challenge,
-          rp: { name: 'Twinz Academy', id: location.hostname },
-          user: { id: new TextEncoder().encode(String(me.id || me.phone || 'owner')), name: String(me.phone || 'user'), displayName: String(me.full_name || 'Twinz') },
-          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-          authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
-          timeout: 60000,
-          extensions: { prf: { eval: { first: salt } } }
-        }
-      });
-    } catch (e) { return toast('مقدرتش أسجل البصمة: ' + (e.message || e), 'bad'); }
-    const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
-    const prfOut = ext && ext.prf && ext.prf.results && ext.prf.results.first;
-    if (!prfOut) {
-      store.clear();
-      return toast('الجهاز ده مش بيدعم PRF — البصمة مش هتشتغل عليه، استخدم الباسورد', 'bad');
-    }
-    const { data } = await sb.auth.getSession();
-    const refresh = data && data.session && data.session.refresh_token;
-    if (!refresh) return toast('مفيش جلسة نشطة', 'bad');
-    const key = await deriveKey(new Uint8Array(prfOut), salt);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(refresh));
-    store.set({ id: b64(cred.rawId), salt: b64(salt), iv: b64(iv), ct: b64(ct), name: String(me.full_name || ''), at: Date.now() });
-    toast('البصمة اتسجلت على الجهاز ده — تقدر تدخل بيها من الشاشة الأولى', 'ok');
-    paint();
+  function errMsg(e) {
+    const m = String((e && (e.message || e.error_description)) || e || '');
+    if (/passkey_disabled|not enabled/i.test(m)) return 'البصمة مش مفعّلة على السيرفر — استخدم الباسورد';
+    if (/NotAllowed|not allowed|abort|cancel/i.test(m)) return 'مفيش بصمة متسجلة على الجهاز ده للحساب — استخدم الباسورد وسجّل بصمة من حسابك';
+    if (/not supported|SecurityError/i.test(m)) return 'المتصفح أو الجهاز مش بيدعم البصمة';
+    return 'تعذر الدخول بالبصمة — استخدم الباسورد (' + m.slice(0, 60) + ')';
   }
 
   async function loginWithPasskey() {
-    const rec = store.get();
-    if (!rec) return toast('مفيش بصمة مسجلة على الجهاز ده', 'bad');
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-    let cred;
+    if (!supported()) { toast('الجهاز أو المتصفح مش بيدعم البصمة', 'bad'); return; }
     try {
-      cred = await navigator.credentials.get({
-        publicKey: {
-          challenge,
-          rpId: location.hostname,
-          allowCredentials: [{ type: 'public-key', id: unb64(rec.id) }],
-          userVerification: 'required',
-          timeout: 60000,
-          extensions: { prf: { eval: { first: unb64(rec.salt) } } }
-        }
-      });
-    } catch (e) { return toast('البصمة ما اتقبلتش — استخدم الباسورد', 'bad'); }
-    const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
-    const prfOut = ext && ext.prf && ext.prf.results && ext.prf.results.first;
-    if (!prfOut) return toast('الجهاز مش راجع مفتاح PRF — استخدم الباسورد', 'bad');
-    const key = await deriveKey(new Uint8Array(prfOut), unb64(rec.salt));
-    let refresh;
-    try {
-      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(rec.iv) }, key, unb64(rec.ct));
-      refresh = new TextDecoder().decode(pt);
-    } catch (e) { return toast('مقدرتش أفتح الجلسة — استخدم الباسورد', 'bad'); }
-    const { data, error } = await sb.auth.refreshSession({ refresh_token: refresh });
-    if (error || !data || !data.session) return toast('الجلسة انتهت — سجل بالباسورد مرة واحدة', 'bad');
-    await loadMe(); showApp();
-    toast('أهلاً بيك 👋', 'ok');
+      const { data, error } = await sb.auth.signInWithPasskey();
+      if (error) { toast(errMsg(error), 'bad'); return; }
+      if (!data || !data.session) { toast('مقدرتش أفتح الجلسة — استخدم الباسورد', 'bad'); return; }
+      await loadMe();
+      showApp();
+      toast('أهلاً بيك 👋', 'ok');
+    } catch (e) { toast(errMsg(e), 'bad'); }
   }
 
-  function loginHint() {
+  async function registerPasskey() {
+    if (!supported()) { toast('الجهاز أو المتصفح مش بيدعم البصمة', 'bad'); return; }
+    try {
+      const { data, error } = await sb.auth.registerPasskey();
+      if (error) { toast(errMsg(error), 'bad'); return; }
+      toast('البصمة اتسجلت على الجهاز ده — تقدر تدخل بيها من شاشة الدخول', 'ok');
+      paint();
+    } catch (e) { toast(errMsg(e), 'bad'); }
+  }
+
+  function loginBlock() {
     const isLogin = document.body.innerText.indexOf('الدخول للموظفين والإدارة فقط') > -1;
     const old = document.getElementById('pkLoginWrap');
     if (!isLogin) { if (old) old.remove(); return; }
     if (old) return;
-    const form = document.querySelector('form') || document.querySelector('#authBox') || document.querySelector('.auth');
     const loginBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'دخول');
     if (!loginBtn) return;
-    const rec = store.get();
     const wrap = document.createElement('div');
     wrap.id = 'pkLoginWrap';
     wrap.style.marginTop = '10px';
-    if (rec && supported()) {
+    if (supported()) {
       wrap.innerHTML = '<button type="button" id="pkLogin" class="btn ghost" style="width:100%">🔒 دخول بالبصمة</button>' +
-        '<div class="small muted" style="margin-top:6px;text-align:center">' + esc(rec.name || '') + ' — بصمة مسجلة على الجهاز ده</div>';
+        '<div class="small muted" style="margin-top:6px;text-align:center">من غير باسورد — لو مسجّل بصمة على الجهاز ده</div>';
     } else {
-      wrap.innerHTML = '<div class="small muted" style="text-align:center">سجّل بصمتك من حسابك وتدخل من غير باسورد</div>';
+      wrap.innerHTML = '<div class="small muted" style="text-align:center">جهازك مش بيدعم البصمة — سجّل دخول بالباسورد</div>';
     }
     loginBtn.parentElement.insertBefore(wrap, loginBtn.nextSibling);
     const pb = document.getElementById('pkLogin');
@@ -116,10 +56,11 @@
   }
 
   function offerOnce() {
-    if (!S.me || store.get() || !supported()) return;
-    if (localStorage.getItem('twinz_pk_skip') === '1') return;
+    if (!S.me || !supported()) return;
+    if (localStorage.getItem(skipKey) === '1') return;
     if (document.getElementById('pkOffer')) return;
-    if ((location.hash || '').indexOf('/home') === -1 && (location.hash || '') !== '' && (location.hash || '') !== '#/') return;
+    const h = location.hash || '';
+    if (h && h.indexOf('/home') === -1 && h !== '#/') return;
     const main = document.getElementById('main');
     if (!main) return;
     const box = document.createElement('div');
@@ -132,44 +73,59 @@
       '<button class="btn ghost sm" id="pkNo">مش دلوقتي</button></div>';
     main.insertBefore(box, main.firstChild);
     const yes = document.getElementById('pkYes'), no = document.getElementById('pkNo');
-    if (yes) yes.onclick = async () => { await register(); box.remove(); };
-    if (no) no.onclick = () => { localStorage.setItem('twinz_pk_skip', '1'); box.remove(); };
+    if (yes) yes.onclick = async () => { await registerPasskey(); box.remove(); };
+    if (no) no.onclick = () => { localStorage.setItem(skipKey, '1'); box.remove(); };
   }
 
-  function paintSettings() {
+  async function paintSettings() {
     const onSettings = (location.hash || '').indexOf('/settings') > -1;
     const existing = document.getElementById('pkBox');
     if (!onSettings || !S.me) { if (existing) existing.remove(); return; }
     if (existing || !supported()) return;
     const main = document.getElementById('main');
     if (!main) return;
-    const rec = store.get();
+    let list = [];
+    const canList = typeof sb.auth.listPasskeys === 'function';
+    if (canList) {
+      try {
+        const { data } = await sb.auth.listPasskeys();
+        list = (data && (data.passkeys || data)) || [];
+      } catch (e) { list = []; }
+    }
+    const items = (Array.isArray(list) ? list : []).map(p =>
+      `<div class="li"><div style="flex:1"><div class="name">${esc(p.friendly_name || 'بصمة')}</div>
+        <div class="meta">${p.created_at ? new Date(p.created_at).toLocaleDateString('en-CA') : ''}</div></div>
+        <button class="btn ghost sm" data-pkdel="${esc(p.id)}" style="color:var(--red)">إزالة</button></div>`).join('');
     const box = document.createElement('div');
     box.id = 'pkBox';
     box.className = 'card pad';
     box.style.marginTop = '16px';
     box.innerHTML = '<div class="card-head"><h2>🔒 الدخول بالبصمة (متقدم)</h2></div>' +
       '<div class="small muted" style="margin-bottom:10px">' +
-      (rec ? 'البصمة مسجلة على الجهاز ده (' + esc(rec.name || '') + '). الباسورد شغال زي ما هو.' : 'سجّل بصمة على الجهاز ده عشان تدخل من غير ما تكتب الباسورد. الباسورد هيفضل شغال دايمًا.') +
-      '</div><div class="row" style="gap:8px;flex-wrap:wrap">' +
-      '<button class="btn sm" id="pkAdd">' + (rec ? 'تحديث البصمة' : 'تسجيل بصمة') + '</button>' +
-      (rec ? '<button class="btn ghost sm" id="pkDel" style="color:var(--red)">إزالة البصمة</button>' : '') +
-      '</div>';
+      (items ? 'البصمات المسجلة على حسابك:' : (canList ? 'مفيش بصمة مسجلة على حسابك. سجّل واحدة عشان تدخل من غير باسورد — الباسورد هيفضل شغال دايمًا.' : 'تقدر تسجّل بصمة على الجهاز ده وتدخل بيها من شاشة الدخول. الباسورد هيفضل شغال دايمًا.')) +
+      '</div>' + (items ? '<div class="list" style="margin-bottom:10px">' + items + '</div>' : '') +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" id="pkAdd">تسجيل بصمة جديدة</button></div>';
     main.appendChild(box);
     const add = document.getElementById('pkAdd');
-    if (add) add.onclick = register;
-    const del = document.getElementById('pkDel');
-    if (del) del.onclick = () => { if (confirm('إزالة البصمة من الجهاز ده؟')) window.twinzPasskey.forget(); };
+    if (add) add.onclick = registerPasskey;
+    box.querySelectorAll('[data-pkdel]').forEach(b => {
+      b.onclick = async () => {
+        if (!confirm('إزالة البصمة دي؟')) return;
+        try {
+          const { error } = await sb.auth.deletePasskey({ passkeyId: b.dataset.pkdel });
+          if (error) throw error;
+          toast('البصمة اتشالت', 'ok');
+          box.remove();
+          paint();
+        } catch (e) { toast(errMsg(e), 'bad'); }
+      };
+    });
   }
 
-  function paint() {
-    loginHint();
-    paintSettings();
-    offerOnce();
-  }
+  function paint() { loginBlock(); offerOnce(); paintSettings(); }
 
-  window.twinzPasskey = { register, login: loginWithPasskey, supported, has: () => !!store.get(), forget: () => { store.clear(); toast('البصمة اتشالت من الجهاز ده', 'ok'); paint(); } };
+  window.twinzPasskey = { login: loginWithPasskey, register: registerPasskey, supported };
   window.addEventListener('hashchange', () => setTimeout(paint, 400));
   setTimeout(paint, 1200);
-  setInterval(paint, 3000);
+  setInterval(() => { try { paint(); } catch (e) {} }, 3000);
 })();

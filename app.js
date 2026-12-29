@@ -3,7 +3,7 @@ const SUPABASE_URL = 'https://mmgivmvxubocsxoppwza.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_HdgAEt3xrt0489kmGZZy0w_6ICFNT42';
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'twinz-auth' }
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'twinz-auth', experimental: { passkey: true } }
 });
 
 const S = {
