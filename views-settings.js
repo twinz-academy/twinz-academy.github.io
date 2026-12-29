@@ -850,6 +850,23 @@ window.VIEWS.log = async function (main) {
       <div class="meta nowrap">${timeLabel(a.created_at)}</div></div>`).join('')}</div></div>`
       : '<div class="card"><div class="empty">مفيش تنبيهات</div></div>';
   } else {
+    let errCard = '';
+    if (S.me.role === 'owner') {
+      try {
+        const errs = await q(sb.from('client_errors').select('*').order('created_at', { ascending: false }).limit(15));
+        if (errs && errs.length) {
+          errCard = `<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>أخطاء البرنامج (${errs.length})</h2></div>
+            <div class="scroll-x"><table class="table"><thead><tr><th>الوقت</th><th>الشاشة</th><th>الخطأ</th><th class="hide-mobile">المتصفح</th></tr></thead>
+            <tbody>${errs.map(e => `<tr>
+              <td class="small muted nowrap">${timeLabel(e.created_at)}</td>
+              <td class="small mono">${esc(e.page || '')}</td>
+              <td class="small">${esc((e.message || '').slice(0, 160))}</td>
+              <td class="hide-mobile small muted">${esc((e.ua || '').slice(0, 40))}</td></tr>`).join('')}</tbody></table></div></div>`;
+        } else {
+          errCard = '<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>أخطاء البرنامج</h2></div><div class="empty">مفيش أخطاء مسجلة 🎉</div></div>';
+        }
+      } catch (e) { errCard = ''; }
+    }
     const rows = await q(sb.from('audit_log').select('*').order('created_at', { ascending: false }).limit(120));
     const tbl = { students: 'طالب', groups: 'مجموعة', payments: 'دفعة', attendance: 'حضور', teachers: 'مدرس', subjects: 'مادة', profiles: 'حساب', settings: 'إعدادات', expenses: 'مصروف', cash_sessions: 'خزنة', centers: 'السنتر' };
     const act = { insert: 'إضافة', update: 'تعديل', delete: 'حذف' };
@@ -872,5 +889,6 @@ window.VIEWS.log = async function (main) {
           <td class="hide-mobile small">${esc(detail)}</td></tr>`;
       }).join('')}</tbody></table></div></div>`
       : '<div class="card"><div class="empty">السجل فاضي</div></div>';
+    body.innerHTML = errCard + body.innerHTML;
   }
 };

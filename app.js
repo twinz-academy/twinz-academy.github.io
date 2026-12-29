@@ -335,6 +335,39 @@ window.printWin = function (w, ms) {
   setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, ms || 400);
 };
 
+/* v66: تسجيل أخطاء الجافاسكريبت في الداتابيز عشان تبان في السجل */
+(function () {
+  const seen = {};
+  let sent = 0, started = Date.now();
+  function report(msg, stack) {
+    try {
+      if (!window.S || !S.me || !sb) return;
+      const now = Date.now();
+      if (now - started > 60000) { started = now; sent = 0; }
+      if (sent >= 10) return;
+      const key = String(msg).slice(0, 120);
+      if (seen[key] && now - seen[key] < 300000) return;
+      seen[key] = now; sent++;
+      Promise.resolve(sb.from('client_errors').insert({
+        center_id: (S.center && S.center.id) || null,
+        profile_id: S.me.id || null,
+        page: String(location.hash || '#/').slice(0, 120),
+        message: String(msg).slice(0, 500),
+        stack: String(stack || '').slice(0, 2000),
+        ua: String(navigator.userAgent || '').slice(0, 300)
+      })).catch(function () {});
+    } catch (e) {}
+  }
+  window.__reportErr = report;
+  window.addEventListener('error', function (e) {
+    if (e && e.message) report(e.message, e.error && e.error.stack);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    const r = e && e.reason;
+    report((r && r.message) || String(r), r && r.stack);
+  });
+})();
+
 /* v59: تايمرات الشاشة — بتتلغي لوحدها لما الشاشة تتغير */
 window.__viewTimers = window.__viewTimers || new Set();
 window.later = function (fn, ms) {
