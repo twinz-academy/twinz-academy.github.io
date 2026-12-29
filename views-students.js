@@ -52,6 +52,7 @@ window.VIEWS.students = async function (main) {
           <button class="btn ghost sm" data-wa="${s.id}">واتساب</button>
           ${isAdmin ? `<button class="btn ghost sm" data-edit="${s.id}">تعديل</button>` : ''}
           ${isOwner && s.active ? `<button class="btn ghost sm" data-pause="${s.id}">إيقاف</button>` : ''}
+          ${isOwner ? `<button class="btn ghost sm" data-del="${s.id}" style="color:var(--red)">حذف</button>` : ''}
           ${isOwner && !s.active ? `<button class="btn sm" data-resume="${s.id}">تفعيل</button>` : ''}
         </div>
       </div>`).join('');
@@ -97,6 +98,25 @@ window.VIEWS.students = async function (main) {
     if (lg) { const s = rows.find(r => r.id === lg.dataset.login); if (s) studentLogin(s); return; }
     const ed = e.target.closest('[data-edit]');
     if (ed) { window.openStudentForm(rows.find(r => r.id === ed.dataset.edit)); return; }
+    const dls = e.target.closest('[data-del]');
+    if (dls) {
+      const s2 = rows.find(r => r.id === dls.dataset.del);
+      if (!s2) return;
+      (async () => {
+        const pays = await countRows('payments', 'student_id', s2.id);
+        const atts = await countRows('attendance', 'student_id', s2.id);
+        if (pays === -1 || atts === -1) return toast('مش قادر أتحقق من تاريخ الطالب', 'bad');
+        if (pays > 0 || atts > 0) {
+          return confirmDlg('مش هينفع حذف', `«${esc(s2.name)}» عنده ${pays} دفعة و${atts} سجل حضور. الحذف هيمسح التاريخ المالي والحضور معاه. استخدم «إيقاف» — البيانات بتفضل والمتأخرات بتقف.`, 'تمام', async () => {});
+        }
+        typedConfirm('حذف طالب', `حذف «${esc(s2.name)}» نهائيًا؟ مفيش دفعات ولا حضور، فمفيش تاريخ هيضيع. الحذف مش بيرجع.`, s2.name, async () => {
+          const { error } = await sb.from('students').delete().eq('id', s2.id);
+          if (error) return toast(error.message, 'bad');
+          toast('الطالب اتحذف', 'ok'); await load();
+        });
+      })();
+      return;
+    }
     const ps = e.target.closest('[data-pause]');
     if (ps) {
       const s = rows.find(r => r.id === ps.dataset.pause);
@@ -399,7 +419,7 @@ function printStatement(st) {
   if (!w) return toast('المتصفح منع فتح نافذة الطباعة', 'bad');
   w.document.write(html);
   w.document.close();
-  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+  printWin(w);
 }
 
 /* ---------- رسالة الغياب + تقرير الحضور الشهري ---------- */
@@ -609,7 +629,7 @@ function printAttendanceReport(data) {
   const w = window.open('', '_blank');
   if (!w) return toast('المتصفح منع نافذة الطباعة', 'bad');
   w.document.write(html); w.document.close();
-  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+  printWin(w);
 }
 
 /* ---------- حساب دخول الطالب (بوابة الطالب) ---------- */

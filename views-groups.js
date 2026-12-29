@@ -36,13 +36,30 @@ window.VIEWS.groups = async function (main) {
           </div>
           ${isAdmin ? `<div class="row" style="gap:8px">
             <button class="btn ghost sm" data-editg="${g.id}">تعديل المجموعة</button>
-            <button class="btn ghost sm" data-printcards="${g.id}">طباعة الكروت</button></div>` : ''}
+            <button class="btn ghost sm" data-printcards="${g.id}">طباعة الكروت</button>
+            ${isOwner ? `<button class="btn ghost sm" data-delg="${g.id}" style="color:var(--red)">حذف المجموعة</button>` : ''}</div>` : ''}
         </div>`;
       }).join('') || '<div class="card pad empty">مفيش مجموعات لسه</div>'}
     </div>`;
 
   main.onclick = (e) => {
     if (e.target.id === 'addGroup') { openGroupForm(); return; }
+    const dlg2 = e.target.closest('[data-delg]');
+    if (dlg2) {
+      const g2 = S.groups.find(x => x.id === dlg2.dataset.delg);
+      if (!g2) return;
+      (async () => {
+        const kids = await countRows('students', 'group_id', g2.id);
+        if (kids === -1) return toast('مش قادر أتحقق من طلاب المجموعة', 'bad');
+        if (kids > 0) return confirmDlg('مش هينفع حذف', `المجموعة فيها ${kids} طالب. انقلهم لمجموعة تانية الأول.`, 'تمام', async () => {});
+        typedConfirm('حذف مجموعة', `حذف «${esc(g2.name)}» نهائيًا؟ مفيهاش طلاب، فمفيش حد هيتأثر.`, g2.name, async () => {
+          const { error } = await sb.from('groups').delete().eq('id', g2.id);
+          if (error) return toast(error.message, 'bad');
+          toast('المجموعة اتحذفت', 'ok'); await loadRefs(); route();
+        });
+      })();
+      return;
+    }
     const ed = e.target.closest('[data-editg]');
     if (ed) openGroupForm(S.groups.find(g => g.id === ed.dataset.editg));
     const pc = e.target.closest('[data-printcards]');

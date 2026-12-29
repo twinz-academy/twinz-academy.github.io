@@ -307,7 +307,7 @@ async function printCards(students, opts = {}) {
   if (!w) return toast('المتصفح منع نافذة الطباعة', 'bad');
   w.document.write(html);
   w.document.close();
-  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
+  printWin(w, 500);
 }
 
 /* طباعة كروت مجموعة كاملة */

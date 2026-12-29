@@ -173,6 +173,6 @@ window.VIEWS.settle = async function (main) {
     const w = window.open('', '_blank');
     if (!w) return toast('المتصفح منع نافذة الطباعة', 'bad');
     w.document.write(html); w.document.close();
-    setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+    printWin(w);
   }
 };

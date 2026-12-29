@@ -260,6 +260,6 @@
     if (!w) return toast('المتصفح منع فتح نافذة الطباعة', 'bad');
     w.document.write(html);
     w.document.close();
-    setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+    printWin(w);
   }
 })();
