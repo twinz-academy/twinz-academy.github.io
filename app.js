@@ -341,7 +341,7 @@ window.printWin = function (w, ms) {
   let sent = 0, started = Date.now();
   function report(msg, stack) {
     try {
-      if (!window.S || !S.me || !sb) return;
+      if (typeof S === 'undefined' || !S || !S.me) return;
       const now = Date.now();
       if (now - started > 60000) { started = now; sent = 0; }
       if (sent >= 10) return;
