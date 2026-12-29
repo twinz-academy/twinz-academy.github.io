@@ -366,6 +366,7 @@ function go(view, params = {}) {
 }
 function route() {
   clearViewTimers();
+  const __tok = (window.__routeToken = (window.__routeToken || 0) + 1);
   closeModal();
   const h = (location.hash || '#/home').replace(/^#\/?/, '');
   const [view, id] = h.split('/');
@@ -378,10 +379,12 @@ function route() {
   main.classList.remove('view-in');
   main.innerHTML = skeleton();
   Promise.resolve(fn(main, S.params)).then(() => {
+    if (window.__routeToken !== __tok) return;
     main.classList.add('view-in');
     labelTables(main);
     watchTables();
   }).catch(err => {
+    if (window.__routeToken !== __tok) { console.warn('stale view error skipped:', err && err.message); return; }
     console.error(err);
     main.innerHTML = `<div class="card pad"><div class="warn">حصل خطأ في تحميل الشاشة: ${esc(err.message || err)}</div></div>`;
     main.classList.add('view-in');
