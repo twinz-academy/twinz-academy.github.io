@@ -92,6 +92,50 @@
     toast('أهلاً بيك 👋', 'ok');
   }
 
+  function loginHint() {
+    const isLogin = document.body.innerText.indexOf('الدخول للموظفين والإدارة فقط') > -1;
+    const old = document.getElementById('pkLoginWrap');
+    if (!isLogin) { if (old) old.remove(); return; }
+    if (old) return;
+    const form = document.querySelector('form') || document.querySelector('#authBox') || document.querySelector('.auth');
+    const loginBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'دخول');
+    if (!loginBtn) return;
+    const rec = store.get();
+    const wrap = document.createElement('div');
+    wrap.id = 'pkLoginWrap';
+    wrap.style.marginTop = '10px';
+    if (rec && supported()) {
+      wrap.innerHTML = '<button type="button" id="pkLogin" class="btn ghost" style="width:100%">🔒 دخول بالبصمة</button>' +
+        '<div class="small muted" style="margin-top:6px;text-align:center">' + esc(rec.name || '') + ' — بصمة مسجلة على الجهاز ده</div>';
+    } else {
+      wrap.innerHTML = '<div class="small muted" style="text-align:center">سجّل بصمتك من حسابك وتدخل من غير باسورد</div>';
+    }
+    loginBtn.parentElement.insertBefore(wrap, loginBtn.nextSibling);
+    const pb = document.getElementById('pkLogin');
+    if (pb) pb.onclick = loginWithPasskey;
+  }
+
+  function offerOnce() {
+    if (!S.me || store.get() || !supported()) return;
+    if (localStorage.getItem('twinz_pk_skip') === '1') return;
+    if (document.getElementById('pkOffer')) return;
+    if ((location.hash || '').indexOf('/home') === -1 && (location.hash || '') !== '' && (location.hash || '') !== '#/') return;
+    const main = document.getElementById('main');
+    if (!main) return;
+    const box = document.createElement('div');
+    box.id = 'pkOffer';
+    box.className = 'card pad';
+    box.style.cssText = 'margin:0 0 16px;border:1px solid var(--gold);background:#FFFBF0';
+    box.innerHTML = '<div style="font-weight:800;margin-bottom:6px">تحب تدخل بالبصمة المرة الجاية؟</div>' +
+      '<div class="small muted" style="margin-bottom:10px">تسجيل البصمة على الجهاز ده يخليك تدخل من غير ما تكتب الباسورد. الباسورد هيفضل شغال دايمًا.</div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" id="pkYes">سجّل بصمتك</button>' +
+      '<button class="btn ghost sm" id="pkNo">مش دلوقتي</button></div>';
+    main.insertBefore(box, main.firstChild);
+    const yes = document.getElementById('pkYes'), no = document.getElementById('pkNo');
+    if (yes) yes.onclick = async () => { await register(); box.remove(); };
+    if (no) no.onclick = () => { localStorage.setItem('twinz_pk_skip', '1'); box.remove(); };
+  }
+
   function paintSettings() {
     const onSettings = (location.hash || '').indexOf('/settings') > -1;
     const existing = document.getElementById('pkBox');
@@ -104,7 +148,7 @@
     box.id = 'pkBox';
     box.className = 'card pad';
     box.style.marginTop = '16px';
-    box.innerHTML = '<div class="card-head"><h2>🔒 الدخول بالبصمة</h2></div>' +
+    box.innerHTML = '<div class="card-head"><h2>🔒 الدخول بالبصمة (متقدم)</h2></div>' +
       '<div class="small muted" style="margin-bottom:10px">' +
       (rec ? 'البصمة مسجلة على الجهاز ده (' + esc(rec.name || '') + '). الباسورد شغال زي ما هو.' : 'سجّل بصمة على الجهاز ده عشان تدخل من غير ما تكتب الباسورد. الباسورد هيفضل شغال دايمًا.') +
       '</div><div class="row" style="gap:8px;flex-wrap:wrap">' +
@@ -119,23 +163,9 @@
   }
 
   function paint() {
-    const rec = store.get();
-    const isLogin = document.body.innerText.indexOf('الدخول للموظفين والإدارة فقط') > -1;
-    let btn = document.getElementById('passkeyBtn');
-    if (isLogin && rec && supported()) {
-      if (!btn) {
-        const host = (document.querySelector('#authBox') || document.querySelector('form') || document.body);
-        btn = document.createElement('button');
-        btn.id = 'passkeyBtn';
-        btn.className = 'btn ghost';
-        btn.type = 'button';
-        btn.style.marginTop = '8px';
-        btn.textContent = '🔒 دخول بالبصمة';
-        btn.onclick = loginWithPasskey;
-        host.appendChild(btn);
-      }
-    } else if (btn && !isLogin) { btn.remove(); }
+    loginHint();
     paintSettings();
+    offerOnce();
   }
 
   window.twinzPasskey = { register, login: loginWithPasskey, supported, has: () => !!store.get(), forget: () => { store.clear(); toast('البصمة اتشالت من الجهاز ده', 'ok'); paint(); } };
