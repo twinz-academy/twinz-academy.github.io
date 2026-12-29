@@ -38,6 +38,7 @@
           <button class="btn ${tab === 'accounts' ? '' : 'ghost'} sm" data-tab="accounts">حسابات الشهر</button>
           <button class="btn ${tab === 'followup' ? '' : 'ghost'} sm" data-tab="followup">متابعة</button>
           <div style="flex:1"></div>
+          <button class="btn ghost sm" id="dWaAll">واتساب للمتأخرين</button>
           <button class="btn ghost sm" id="dPrint">طباعة</button>
         </div>
       </div>
@@ -298,6 +299,8 @@
       });
       const p = $('#dPrint');
       if (p) p.onclick = () => printSheet(rows, totalDue, cur);
+      const waAll = $('#dWaAll');
+      if (waAll) waAll.onclick = () => openBulkWa(rows);
     }
 
     function printSheet(list, total, month) {
@@ -328,3 +331,46 @@
     wire();
   };
 })();
+
+/* v69: تذكير واتساب جماعي — كل الرسائل جاهزة، والفتح بإيد المستخدم */
+function gnameOf(id) {
+  const g = (S.groups || []).find(x => x.id === id);
+  return g ? g.name : '';
+}
+
+function waMsg(r, centerName) {
+  return `تذكير بخصوص اشتراك ${r.s.name}\n` +
+    `المجموعة: ${gnameOf(r.s.group_id)}\n` +
+    `فاضل ${money(r.due)} ج.م عن ${r.months} شهر` +
+    `${r.from ? ' (من ' + monthLabel(r.from) + ')' : ''}\n` +
+    `— ${centerName || ''}`;
+}
+
+function openBulkWa(rows) {
+  const withPhone = rows.filter(r => String(r.s.parent_phone || r.s.phone || '').replace(/\D/g, '').length >= 8);
+  if (!withPhone.length) { toast('مفيش أرقام موبايل للمتأخرين دول', 'bad'); return; }
+  const centerName = (S.center && S.center.name) || '';
+  const items = withPhone.map((r, i) => {
+    const phone = String(r.s.parent_phone || r.s.phone || '').replace(/\D/g, '');
+    return `<div class="li" style="flex-wrap:wrap;row-gap:6px">
+      <div style="flex:1 1 100%;min-width:0"><div class="name">${esc(r.s.name)}</div>
+        <div class="meta">${esc(gnameOf(r.s.group_id))} · ${money(r.due)} ج.م · ${r.months} شهر</div></div>
+      <button class="btn sm" data-openwa="${i}">افتح واتساب</button>
+    </div>`;
+  }).join('');
+  openModal('تذكير واتساب جماعي', `<div class="small muted" style="margin-bottom:10px">${withPhone.length} رسالة جاهزة. واتساب مش بيسمح بفتح أكتر من محادثة مرة واحدة، فافتحهم واحد واحد من هنا — أو انسخ النص وابعته بنفسك.</div><div class="list">${items}</div>`,
+    `<button class="btn" id="waCopyAll">نسخ كل الرسائل</button><button class="btn ghost" data-act="close-modal">إغلاق</button>`);
+  const msgs = withPhone.map(r => waMsg(r, centerName));
+  document.querySelectorAll('[data-openwa]').forEach(b => {
+    b.onclick = () => {
+      const r = withPhone[Number(b.dataset.openwa)];
+      const link = waLink(r.s.parent_phone || r.s.phone, waMsg(r, centerName));
+      if (link) window.open(link, '_blank');
+    };
+  });
+  const copy = document.getElementById('waCopyAll');
+  if (copy) copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(msgs.join('\n\n---\n\n')); toast('الرسائل اتنسخت', 'ok'); }
+    catch (e) { toast('المتصفح رفض النسخ — افتحهم واحد واحد', 'bad'); }
+  };
+}
