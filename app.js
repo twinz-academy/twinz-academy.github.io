@@ -539,3 +539,42 @@ document.addEventListener('click', async (e) => {
   __installPrompt = null;
   b.classList.add('hidden');
 });
+
+// ==== 👁 إظهار/إخفاء كلمة المرور في كل خانات الباسورد (v72) ====
+function pwDecorate(input) {
+  if (!input || input.dataset.pwDone === '1') return;
+  input.dataset.pwDone = '1';
+  const wrap = document.createElement('span');
+  wrap.className = 'pw-wrap';
+  const fl = input.style.flex;
+  if (fl) { wrap.style.flex = fl; input.style.flex = ''; input.style.width = '100%'; }
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pw-eye';
+  btn.textContent = '👁';
+  btn.setAttribute('aria-label', 'إظهار كلمة المرور');
+  btn.setAttribute('title', 'إظهار كلمة المرور');
+  btn.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? '🙈' : '👁';
+    const lbl = show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور';
+    btn.setAttribute('aria-label', lbl);
+    btn.setAttribute('title', lbl);
+    try { input.focus({ preventScroll: true }); const v = input.value; input.setSelectionRange(v.length, v.length); } catch (e) {}
+  });
+  wrap.appendChild(btn);
+}
+function pwDecorateAll() {
+  try { document.querySelectorAll('input[type="password"]').forEach(pwDecorate); } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', () => {
+  pwDecorateAll();
+  try {
+    new MutationObserver(() => { clearTimeout(window.__pwT); window.__pwT = setTimeout(pwDecorateAll, 60); })
+      .observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+});
+window.addEventListener('hashchange', () => setTimeout(pwDecorateAll, 120));
