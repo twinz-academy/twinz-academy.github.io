@@ -148,6 +148,21 @@ function showApp() {
   route();
 }
 
+// ترجمة أخطاء الدخول الجاية من سوبابيز للإنجليزي
+function authErrMsg(error) {
+  const raw = String((error && (error.message || error.error_description || error.msg)) || error || '');
+  if (/email not confirmed/i.test(raw)) return 'الحساب لسه مش متأكد — كلّم الإدارة تفعّله';
+  if (/invalid login|invalid credentials/i.test(raw)) return 'الرقم أو كلمة المرور غير صحيحة';
+  if (/user not found|no user/i.test(raw)) return 'الحساب مش موجود — اتأكد من رقم الموبايل';
+  if (/too many requests|rate limit|over_email_send_rate|for security purposes/i.test(raw)) return 'محاولات كتير — استنى دقيقة وجرب تاني';
+  if (/failed to fetch|networkerror|network request failed|load failed/i.test(raw)) return 'مفيش اتصال بالنت — اتأكد من الشبكة وجرب تاني';
+  if (/password should be at least|weak password|password is too short/i.test(raw)) return 'كلمة المرور قصيرة أوي';
+  if (/signups? not allowed|signup.*disabled/i.test(raw)) return 'التسجيل مقفول — كلّم الإدارة';
+  if (/database error|unexpected_failure|internal server error/i.test(raw)) return 'حصل خطأ في السيرفر — جرب تاني بعد شوية';
+  console.warn('login error:', raw);
+  return 'تعذر الدخول — جرب تاني، ولو المشكلة كملت كلّم الإدارة';
+}
+
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('#loginBtn'), errBox = $('#loginErr');
@@ -158,7 +173,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   const { error } = await sb.auth.signInWithPassword({ email: phone + '@twinz.local', password });
   btn.disabled = false; btn.textContent = 'دخول';
   if (error) {
-    errBox.textContent = /Invalid login/i.test(error.message) ? 'الرقم أو كلمة المرور غير صحيحة' : (error.message || 'تعذر الدخول');
+    errBox.textContent = authErrMsg(error);
     errBox.classList.remove('hidden');
     return;
   }
