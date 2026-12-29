@@ -93,7 +93,7 @@ window.VIEWS.home = async function (main) {
     if (a) { go('attendance', { id: a.dataset.att }); return; }
     const ps = e.target.closest('[data-paystudent]');
     if (ps) { go('money'); return; }
-    if (e.target.closest('[data-add-student]')) { go('students'); setTimeout(() => window.openStudentForm && window.openStudentForm(), 300); }
+    if (e.target.closest('[data-add-student]')) { go('students'); window.later(() => window.openStudentForm && window.openStudentForm(), 300); }
   };
 
   if ((isOwner || S.me.role === 'secretary') && $('#expiringList')) {

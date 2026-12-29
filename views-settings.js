@@ -42,6 +42,19 @@ window.VIEWS.settings = async function (main) {
     if (ds) { await delSubject(ds.dataset.delsubj); return; }
     const et = e.target.closest('[data-editteacher]');
     if (et) { teacherForm(S.teachers.find(x => x.id === et.dataset.editteacher)); return; }
+    const dt2 = e.target.closest('[data-delteacher]');
+    if (dt2) {
+      const t = S.teachers.find(x => x.id === dt2.dataset.delteacher);
+      if (!t) return;
+      const gs = await countRows('groups', 'teacher_id', t.id);
+      if (gs === -1) return toast('مش قادر أتحقق من مجموعات المدرس', 'bad');
+      if (gs > 0) return confirmDlg('مش هينفع حذف', `«${esc(t.name)}» عليه ${gs} مجموعة. انقل المجموعات لمدرس تاني الأول.`, 'تمام', async () => {});
+      return typedConfirm('حذف مدرس', `حذف «${esc(t.name)}» نهائيًا؟ ملوش مجموعات، فمفيش حاجة هتتأثر.`, t.name, async () => {
+        const { error } = await sb.from('teachers').delete().eq('id', t.id);
+        if (error) return toast(error.message, 'bad');
+        toast('المدرس اتحذف', 'ok'); await loadRefs(); route();
+      });
+    }
     const rp = e.target.closest('[data-resetpw]');
     if (rp) { changePassword(rp.dataset.resetpw, rp.dataset.name); return; }
     const dl = e.target.closest('[data-del-staff]');
@@ -107,10 +120,10 @@ window.VIEWS.settings = async function (main) {
     renderIconBox();
   loadBackups();
   loadNotifs();
-  setTimeout(loadLinks, 250);
-  setTimeout(loadLinks, 900);
-  setTimeout(loadLinks, 2200);
-  setTimeout(loadLinks, 4000);
+  window.later(loadLinks, 250);
+  window.later(loadLinks, 900);
+  window.later(loadLinks, 2200);
+  window.later(loadLinks, 4000);
     $('#iconFile').onchange = async (ev) => {
       const f = ev.target.files && ev.target.files[0];
       if (!f) return;
@@ -353,8 +366,8 @@ window.VIEWS.settings = async function (main) {
       document.body.appendChild(a); a.click(); a.remove();
     };
     save(ic.i192, 'icon-192.png');
-    setTimeout(() => save(ic.i512, 'icon-512.png'), 400);
-    setTimeout(() => save(ic.m512, 'icon-maskable-512.png'), 800);
+    window.later(() => save(ic.i512, 'icon-512.png'), 400);
+    window.later(() => save(ic.m512, 'icon-maskable-512.png'), 800);
     toast('نزّلنا المقاسات التلاتة', 'ok');
   }
   function renderLogoBox() {
@@ -438,7 +451,7 @@ window.VIEWS.settings = async function (main) {
           <td class="mono">${esc(t.phone || '—')}</td>
           <td>${Number(t.commission_pct || 0)}%</td>
           <td>${S.groups.filter(g => g.teacher_id === t.id).length}</td>
-          <td class="right"><button class="btn ghost sm" data-editteacher="${t.id}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">مفيش مدرسين لسه</td></tr>'}</tbody></table></div>
+          <td class="right"><button class="btn ghost sm" data-editteacher="${t.id}">تعديل</button>${S.me.role === 'owner' ? `<button class="btn ghost sm" data-delteacher="${t.id}" style="color:var(--red)">حذف</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">مفيش مدرسين لسه</td></tr>'}</tbody></table></div>
       <div class="small muted" style="padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <span style="flex:1;min-width:180px">النسبة بتتحسب من الدفعات الفعلية — كشف النسب والتسوية الشهرية في شاشة «تسوية المدرسين».</span>
         <button class="btn ghost sm" id="goSettle">تسوية الشهر</button></div>

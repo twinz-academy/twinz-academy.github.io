@@ -80,7 +80,7 @@ window.VIEWS.cards = async function (main) {
     if (e.target.id === 'cardSearch') {
       S.cache.cardSearch = e.target.value;
       clearTimeout(window.__cT);
-      window.__cT = setTimeout(load, 350);
+      window.__cT = window.later(load, 350);
     }
   };
   main.onclick = async (e) => {

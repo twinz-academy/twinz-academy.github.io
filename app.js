@@ -308,6 +308,48 @@ window.addEventListener('unhandledrejection', (e) => {
   }
 });
 
+/* v61: حذف نهائي بحذر — تأكيد بكتابة الاسم + فحص التاريخ */
+window.typedConfirm = function (title, msg, word, onOk) {
+  openModal(title, `<p style="margin:0 0 10px">${msg}</p>
+    <div class="small muted" style="margin-bottom:6px">اكتب «${esc(word)}» في الخانة دي للتأكيد</div>
+    <input class="input" id="tcInput" autocomplete="off" autocapitalize="off" spellcheck="false">`,
+    `<button class="btn danger" id="tcOk" disabled>حذف نهائي</button>
+     <button class="btn ghost" data-act="close-modal">إلغاء</button>`);
+  const inp = $('#tcInput'), ok = $('#tcOk');
+  if (!inp || !ok) return;
+  inp.addEventListener('input', () => { ok.disabled = inp.value.trim() !== word; });
+  ok.addEventListener('click', async () => { await onOk(); closeModal(); });
+  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+};
+window.countRows = async function (table, col, val) {
+  try {
+    const { count, error } = await sb.from(table).select('id', { count: 'exact', head: true }).eq(col, val);
+    if (error) return -1;
+    return count || 0;
+  } catch (e) { return -1; }
+};
+
+/* v60: دالة طباعة واحدة بدل ٩ نسخ متكررة */
+window.printWin = function (w, ms) {
+  if (!w) return;
+  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, ms || 400);
+};
+
+/* v59: تايمرات الشاشة — بتتلغي لوحدها لما الشاشة تتغير */
+window.__viewTimers = window.__viewTimers || new Set();
+window.later = function (fn, ms) {
+  const id = setTimeout(() => {
+    window.__viewTimers.delete(id);
+    try { fn(); } catch (e) { console.warn('later skipped:', (e && e.message) || e); }
+  }, ms);
+  window.__viewTimers.add(id);
+  return id;
+};
+function clearViewTimers() {
+  window.__viewTimers.forEach((id) => clearTimeout(id));
+  window.__viewTimers.clear();
+}
+
 function watchTables() {
   const main = document.getElementById('main');
   if (!main || main.dataset.lw) return;
@@ -323,6 +365,7 @@ function go(view, params = {}) {
   location.hash = '#/' + view + (params.id ? '/' + params.id : '');
 }
 function route() {
+  clearViewTimers();
   closeModal();
   const h = (location.hash || '#/home').replace(/^#\/?/, '');
   const [view, id] = h.split('/');

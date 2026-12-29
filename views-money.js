@@ -197,7 +197,7 @@ function openPayForm(students, month, student) {
       closeModal();
       toast('تم التحصيل — إيصال رقم ' + res.receipt_no, 'ok');
       route();
-      setTimeout(() => openReceipt(res), 400);
+      window.later(() => openReceipt(res), 400);
     } catch (e) { toast(e.message, 'bad'); }
   };
 }
@@ -299,7 +299,7 @@ window.VIEWS.cash = async function (main) {
         $('#cashResult').innerHTML = Number(r.difference) === 0
           ? `<div class="info">تم التقفيل — مطابق تمامًا (${money(r.expected)} ج.م).</div>`
           : `<div class="warn">تم التقفيل بفرق <b>${money(r.difference)}</b> ج.م — اتسجل واتبلغ المالك.</div>`;
-        setTimeout(() => route(), 700);
+        window.later(() => route(), 700);
       } catch (err) { toast(err.message, 'bad'); }
     }
     if (e.target.id === 'addExpense') { openExpenseForm(date); }
