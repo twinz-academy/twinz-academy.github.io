@@ -160,11 +160,14 @@ window.VIEWS.attendance = async function (main, params) {
         <input class="input" id="codeInput" placeholder="اكتب كود الطالب ثم Enter" inputmode="numeric" autocomplete="off">
         <button class="btn" id="codeGo">حضور</button>
       </div>
+      <div id="offBar" class="hidden" style="margin:0 16px 10px;padding:9px 12px;border-radius:12px;background:#FFF4D6;color:#8A6410;font-size:13px;font-weight:700"></div>
       <div id="attSummary" class="row" style="padding:12px 18px;border-bottom:1px solid var(--line)"></div>
       <div id="attList"><div class="empty">جارٍ التحميل…</div></div>
     </div>`;
 
   let students = [], attMap = {};
+
+  if (window.attQueue && navigator.onLine) window.attQueue.flush();
 
   async function load() {
     const [studs, att] = await Promise.all([
@@ -187,6 +190,7 @@ window.VIEWS.attendance = async function (main, params) {
       <span class="chip">لم يسجل ${students.length - marked.length}</span>
       <span class="spacer"></span><span class="small muted">${students.length} طالب</span>`;
 
+    if (window.attQueue) window.attQueue.badge();
     if (!students.length) {
       $('#attList').innerHTML = `<div class="empty">مفيش طلاب في المجموعة دي</div>`;
       return;
@@ -194,8 +198,9 @@ window.VIEWS.attendance = async function (main, params) {
     $('#attList').innerHTML = students.map(s => {
       const a = attMap[s.id];
       const st = a ? a.status : '';
+      const off = (a && a.offline) || window.attQueue.has(s.id, date);
       return `<div class="stu-att" data-sid="${s.id}">
-        <div class="nm"><b>${esc(s.name)}</b><span>كود ${esc(s.code)}</span></div>
+        <div class="nm"><b>${esc(s.name)}</b><span>كود ${esc(s.code)}</span>${off ? '<span class="chip gold" style="margin-inline-start:6px">أوفلاين</span>' : ''}</div>
         <div class="seg">
           <button data-st="present" class="${st === 'present' ? 'on p' : ''}">حاضر</button>
           <button data-st="late" class="${st === 'late' ? 'on l' : ''}">متأخر</button>
@@ -213,10 +218,18 @@ window.VIEWS.attendance = async function (main, params) {
       center_id: S.me.center_id, student_id: s.id, group_id: s.group_id,
       session_date: date, status, recorded_by: S.me.id
     };
-    const { error } = await sb.from('attendance').upsert(row, { onConflict: 'student_id,session_date' });
-    if (error) { toast('تعذر الحفظ: ' + error.message, 'bad'); return; }
-    attMap[s.id] = { ...(attMap[s.id] || {}), ...row };
+    let offline = false;
+    try {
+      if (!navigator.onLine) throw new Error('offline');
+      const { error } = await sb.from('attendance').upsert(row, { onConflict: 'student_id,session_date' });
+      if (error) throw new Error(error.message);
+    } catch (err) {
+      offline = true;
+      window.attQueue.add({ ...row, note: 'أوفلاين' });
+    }
+    attMap[s.id] = { ...(attMap[s.id] || {}), ...row, offline };
     render();
+    if (offline) toast('النت واقف — السجل اتحفظ على الجهاز وهيتصرف لوحده', 'ok');
   }
 
   main.onclick = async (e) => {

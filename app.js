@@ -335,6 +335,47 @@ window.printWin = function (w, ms) {
   setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, ms || 400);
 };
 
+/* v68: طابور الحضور أوفلاين — يتخزن على الجهاز ويتصرف لوحده لما النت يرجع */
+window.attQueue = {
+  KEY: 'twinz_att_queue_v1',
+  all() { try { return JSON.parse(localStorage.getItem(this.KEY) || '[]'); } catch (e) { return []; } },
+  save(list) { try { localStorage.setItem(this.KEY, JSON.stringify(list)); } catch (e) {} this.badge(); },
+  add(row) {
+    const list = this.all();
+    const k = row.student_id + '|' + row.session_date;
+    const i = list.findIndex(x => x.student_id + '|' + x.session_date === k);
+    if (i > -1) list[i] = row; else list.push(row);
+    this.save(list);
+  },
+  has(studentId, date) {
+    return this.all().some(x => x.student_id === studentId && x.session_date === date);
+  },
+  count() { return this.all().length; },
+  async flush() {
+    if (!navigator.onLine) return 0;
+    const list = this.all();
+    if (!list.length) return 0;
+    const left = []; let done = 0;
+    for (const row of list) {
+      try {
+        const { error } = await sb.from('attendance').upsert(row, { onConflict: 'student_id,session_date' });
+        if (error) left.push(row); else done++;
+      } catch (e) { left.push(row); }
+    }
+    this.save(left);
+    if (done) toast('اتصرف ' + done + ' سجل حضور أوفلاين', 'ok');
+    return done;
+  },
+  badge() {
+    const el = document.getElementById('offBar');
+    if (!el) return;
+    const n = this.count();
+    el.classList.toggle('hidden', n === 0);
+    if (n) el.textContent = '📴 ' + n + ' سجل حضور متسجل أوفلاين — هيتصرف لوحده لما النت يرجع';
+  }
+};
+window.addEventListener('online', function () { setTimeout(function () { window.attQueue.flush(); }, 1200); });
+
 /* v66: تسجيل أخطاء الجافاسكريبت في الداتابيز عشان تبان في السجل */
 (function () {
   const seen = {};
