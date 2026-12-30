@@ -72,40 +72,7 @@
     if (pb) pb.onclick = loginWithPasskey;
   }
 
-  function offerOnce() {
-    if (!S.me || !supported()) return;
-    if (hasDevice()) return;
-    if (localStorage.getItem(skipKey) === '1') return;
-    if (document.getElementById('pkOffer')) return;
-    const main = document.getElementById('main');
-    if (!main) return;
-    const box = document.createElement('div');
-    box.id = 'pkOffer';
-    box.className = 'card pad';
-    box.style.cssText = 'margin:0 0 16px;border:1px solid var(--gold);background:#FFFBF0';
-    box.innerHTML = '<div style="font-weight:800;margin-bottom:6px">تحب تدخل بالبصمة المرة الجاية؟</div>' +
-      '<div class="small muted" style="margin-bottom:10px">تسجيل البصمة على الجهاز ده يخليك تدخل من غير ما تكتب الباسورد. الباسورد هيفضل شغال دايمًا.</div>' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" id="pkYes">سجّل بصمتك</button>' +
-      '<button class="btn ghost sm" id="pkNo">مش دلوقتي</button></div>';
-    main.insertBefore(box, main.firstChild);
-    const yes = document.getElementById('pkYes'), no = document.getElementById('pkNo');
-    if (yes) yes.onclick = async () => { await registerPasskey(); box.remove(); };
-    if (no) no.onclick = () => { localStorage.setItem(skipKey, '1'); box.remove(); };
-  }
-
-  function paintSettings() { const old = document.getElementById('pkBox'); if (old) old.remove(); }
-
-  function flushPkErr() {
-    try {
-      const raw = localStorage.getItem('twinz_pk_err');
-      if (!raw || !S || !S.me || !window.__reportErr) return;
-      const o = JSON.parse(raw);
-      localStorage.removeItem('twinz_pk_err');
-      if (o && o.m) window.__reportErr(o.m, 'passkey-failure');
-    } catch (x) {}
-  }
-
-  function paint() { loginBlock(); offerOnce(); paintSettings(); flushPkErr(); }
+  function paint() { loginBlock(); flushPkErr(); }
 
   window.twinzPasskey = { login: loginWithPasskey, register: registerPasskey, supported };
   window.addEventListener('hashchange', () => setTimeout(paint, 400));
