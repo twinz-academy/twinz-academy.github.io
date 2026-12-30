@@ -1,5 +1,5 @@
 /* Twinz Academy — service worker (offline shell) */
-const CACHE = 'twinz-v79';
+const CACHE = 'twinz-v80';
 const CORE = [
   './',
   './index.html',

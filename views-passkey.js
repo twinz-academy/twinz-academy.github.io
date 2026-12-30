@@ -22,7 +22,15 @@
   async function loginWithPasskey() {
     if (!supported()) { toast('الجهاز أو المتصفح مش بيدعم البصمة', 'bad'); return; }
     try {
-      const { data, error } = await sb.auth.signInWithPasskey();
+      let res = await sb.auth.signInWithPasskey();
+      const em = String((res.error && (res.error.name || '') + ' ' + (res.error.message || '')) || '');
+      if (res.error && /AuthSessionMissing|session missing/i.test(em)) {
+        // جلسة قديمة/ملغية في المتصفح بتمنع البصمة — ننضفها ونجرب تاني مرة واحدة
+        try { Object.keys(localStorage).filter(function (k) { return k.indexOf('twinz-auth') === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (x) {}
+        try { await sb.auth.signOut({ scope: 'local' }); } catch (x) {}
+        res = await sb.auth.signInWithPasskey();
+      }
+      const data = res.data, error = res.error;
       if (error) { toast(errMsg(error), 'bad'); return; }
       if (!data || !data.session) { toast('مقدرتش أفتح الجلسة — استخدم الباسورد', 'bad'); return; }
       await loadMe();
