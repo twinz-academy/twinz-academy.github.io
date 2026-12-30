@@ -397,7 +397,7 @@ window.addEventListener('online', function () { setTimeout(function () { window.
   let sent = 0, started = Date.now();
   function report(msg, stack) {
     try {
-      if (typeof S === 'undefined' || !S || !S.me) return;
+      if (typeof S === 'undefined' || !S) return;
       const now = Date.now();
       if (now - started > 60000) { started = now; sent = 0; }
       if (sent >= 10) return;
@@ -406,7 +406,7 @@ window.addEventListener('online', function () { setTimeout(function () { window.
       seen[key] = now; sent++;
       Promise.resolve(sb.from('client_errors').insert({
         center_id: (S.center && S.center.id) || null,
-        profile_id: S.me.id || null,
+        profile_id: (S.me && S.me.id) || null,
         page: String(location.hash || '#/').slice(0, 120),
         message: String(msg).slice(0, 500),
         stack: String(stack || '').slice(0, 2000),
