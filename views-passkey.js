@@ -3,6 +3,8 @@
 (function () {
   const supported = () => !!(window.PublicKeyCredential && navigator.credentials);
   const skipKey = 'twinz_pk_skip_v2';
+  const devKey = 'twinz_pk_device';   // بصمة اتسجلت على الجهاز ده
+  const hasDevice = () => localStorage.getItem(devKey) === '1';
 
   function errMsg(e) {
     const m = String((e && (e.name ? e.name + ' ' : '') + (e.message || e.error_description || '')) || e || '');
@@ -30,6 +32,7 @@
     try {
       const { data, error } = await sb.auth.registerPasskey();
       if (error) { toast(errMsg(error), 'bad'); return; }
+      localStorage.setItem(devKey, '1');
       toast('البصمة اتسجلت على الجهاز ده — تقدر تدخل بيها من شاشة الدخول', 'ok');
       paint();
     } catch (e) { toast(errMsg(e), 'bad'); }
@@ -45,11 +48,12 @@
     const wrap = document.createElement('div');
     wrap.id = 'pkLoginWrap';
     wrap.style.marginTop = '10px';
-    if (supported()) {
+    if (supported() && hasDevice()) {
       wrap.innerHTML = '<button type="button" id="pkLogin" class="btn ghost" style="width:100%">🔒 دخول بالبصمة</button>' +
-        '<div class="small muted" style="margin-top:6px;text-align:center">من غير باسورد — لو مسجّل بصمة على الجهاز ده</div>';
+        '<div class="small muted" style="margin-top:6px;text-align:center">من غير باسورد — الباسورد شغال برضه</div>';
     } else {
-      wrap.innerHTML = '<div class="small muted" style="text-align:center">جهازك مش بيدعم البصمة — سجّل دخول بالباسورد</div>';
+      wrap.innerHTML = '';
+      return;
     }
     loginBtn.parentElement.insertBefore(wrap, loginBtn.nextSibling);
     const pb = document.getElementById('pkLogin');
@@ -58,10 +62,9 @@
 
   function offerOnce() {
     if (!S.me || !supported()) return;
+    if (hasDevice()) return;
     if (localStorage.getItem(skipKey) === '1') return;
     if (document.getElementById('pkOffer')) return;
-    const h = location.hash || '';
-    if (h && h.indexOf('/home') === -1 && h !== '#/') return;
     const main = document.getElementById('main');
     if (!main) return;
     const box = document.createElement('div');
@@ -78,50 +81,7 @@
     if (no) no.onclick = () => { localStorage.setItem(skipKey, '1'); box.remove(); };
   }
 
-  async function paintSettings() {
-    const onSettings = (location.hash || '').indexOf('/settings') > -1;
-    const existing = document.getElementById('pkBox');
-    if (!onSettings || !S.me) { if (existing) existing.remove(); return; }
-    if (existing || !supported()) return;
-    const main = document.getElementById('main');
-    if (!main) return;
-    let list = [];
-    const canList = typeof sb.auth.listPasskeys === 'function';
-    if (canList) {
-      try {
-        const { data } = await sb.auth.listPasskeys();
-        list = (data && (data.passkeys || data)) || [];
-      } catch (e) { list = []; }
-    }
-    const items = (Array.isArray(list) ? list : []).map(p =>
-      `<div class="li"><div style="flex:1"><div class="name">${esc(p.friendly_name || 'بصمة')}</div>
-        <div class="meta">${p.created_at ? new Date(p.created_at).toLocaleDateString('en-CA') : ''}</div></div>
-        <button class="btn ghost sm" data-pkdel="${esc(p.id)}" style="color:var(--red)">إزالة</button></div>`).join('');
-    const box = document.createElement('div');
-    box.id = 'pkBox';
-    box.className = 'card pad';
-    box.style.marginTop = '16px';
-    box.innerHTML = '<div class="card-head"><h2>🔒 الدخول بالبصمة (متقدم)</h2></div>' +
-      '<div class="small muted" style="margin-bottom:10px">' +
-      (items ? 'البصمات المسجلة على حسابك:' : (canList ? 'مفيش بصمة مسجلة على حسابك. سجّل واحدة عشان تدخل من غير باسورد — الباسورد هيفضل شغال دايمًا.' : 'تقدر تسجّل بصمة على الجهاز ده وتدخل بيها من شاشة الدخول. الباسورد هيفضل شغال دايمًا.')) +
-      '</div>' + (items ? '<div class="list" style="margin-bottom:10px">' + items + '</div>' : '') +
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" id="pkAdd">تسجيل بصمة جديدة</button></div>';
-    main.appendChild(box);
-    const add = document.getElementById('pkAdd');
-    if (add) add.onclick = registerPasskey;
-    box.querySelectorAll('[data-pkdel]').forEach(b => {
-      b.onclick = async () => {
-        if (!confirm('إزالة البصمة دي؟')) return;
-        try {
-          const { error } = await sb.auth.deletePasskey({ passkeyId: b.dataset.pkdel });
-          if (error) throw error;
-          toast('البصمة اتشالت', 'ok');
-          box.remove();
-          paint();
-        } catch (e) { toast(errMsg(e), 'bad'); }
-      };
-    });
-  }
+  function paintSettings() { const old = document.getElementById('pkBox'); if (old) old.remove(); }
 
   function paint() { loginBlock(); offerOnce(); paintSettings(); }
 
