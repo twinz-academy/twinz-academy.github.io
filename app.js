@@ -1,6 +1,6 @@
 /* Twinz Academy — core: config, auth, state, helpers, navigation */
-const SUPABASE_URL = 'https://mmgivmvxubocsxoppwza.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_HdgAEt3xrt0489kmGZZy0w_6ICFNT42';
+const SUPABASE_URL = 'https://rzasymvohkxsngiwbnwl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_5MMqz_gEl0LUJJXa9cLqwQ_kgjsgf9g';
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'twinz-auth', experimental: { passkey: true } }
