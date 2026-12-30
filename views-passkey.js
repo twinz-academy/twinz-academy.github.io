@@ -5,7 +5,7 @@
   const skipKey = 'twinz_pk_skip_v2';
 
   function errMsg(e) {
-    const m = String((e && (e.message || e.error_description)) || e || '');
+    const m = String((e && (e.name ? e.name + ' ' : '') + (e.message || e.error_description || '')) || e || '');
     if (/passkey_disabled|not enabled/i.test(m)) return 'البصمة مش مفعّلة على السيرفر — استخدم الباسورد';
     if (/NotAllowed|not allowed|abort|cancel/i.test(m)) return 'مفيش بصمة متسجلة على الجهاز ده للحساب — استخدم الباسورد وسجّل بصمة من حسابك';
     if (/not supported|SecurityError/i.test(m)) return 'المتصفح أو الجهاز مش بيدعم البصمة';
