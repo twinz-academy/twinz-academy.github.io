@@ -9,7 +9,8 @@
   function errMsg(e) {
     const m = String((e && (e.name ? e.name + ' ' : '') + (e.message || e.error_description || '')) || e || '');
     const code = (e && (e.code || e.status || e.errcode)) ? ' [' + (e.code || e.status || e.errcode) + ']' : '';
-    if (window.__reportErr) { try { window.__reportErr('passkey: ' + m + code, e && e.stack); } catch (x) {} }
+    try { localStorage.setItem('twinz_pk_err', JSON.stringify({ m: 'passkey: ' + m + code, at: Date.now() })); } catch (x) {}
+    if (window.__reportErr && S && S.me) { try { window.__reportErr('passkey: ' + m + code, e && e.stack); } catch (x) {} }
     if (/passkey_disabled|not enabled/i.test(m)) return 'البصمة مش مفعّلة على السيرفر — استخدم الباسورد';
     if (/NotAllowed|not allowed|abort|cancel/i.test(m)) return 'البصمة اتلغت أو الجهاز مش لاقيها — استخدم الباسورد';
     if (/not supported|SecurityError/i.test(m)) return 'المتصفح أو الجهاز مش بيدعم البصمة';
@@ -86,7 +87,17 @@
 
   function paintSettings() { const old = document.getElementById('pkBox'); if (old) old.remove(); }
 
-  function paint() { loginBlock(); offerOnce(); paintSettings(); }
+  function flushPkErr() {
+    try {
+      const raw = localStorage.getItem('twinz_pk_err');
+      if (!raw || !S || !S.me || !window.__reportErr) return;
+      const o = JSON.parse(raw);
+      localStorage.removeItem('twinz_pk_err');
+      if (o && o.m) window.__reportErr(o.m, 'passkey-failure');
+    } catch (x) {}
+  }
+
+  function paint() { loginBlock(); offerOnce(); paintSettings(); flushPkErr(); }
 
   window.twinzPasskey = { login: loginWithPasskey, register: registerPasskey, supported };
   window.addEventListener('hashchange', () => setTimeout(paint, 400));
