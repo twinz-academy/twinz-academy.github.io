@@ -208,6 +208,7 @@ async function refreshAlerts() {
 }
 
 async function logout() {
+  closeModal();
   await sb.auth.signOut();
   S.me = null; S.center = null; S.settings = null; S.groups = []; S.subjects = []; S.teachers = []; S.branches = [];
   showLogin();
@@ -489,19 +490,21 @@ document.addEventListener('click', async (e) => {
   const act = e.target.closest('[data-act]');
   if (!act) return;
   const a = act.dataset.act;
-  if (a === 'logout') { await logout(); }
+  if (a === 'logout') { closeModal(); await logout(); }
   else if (a === 'close-modal') { closeModal(); }
   else if (a === 'more') { openMoreSheet(); }
-  else if (a === 'bell') { go('log'); }
+  else if (a === 'bell') { closeModal(); go('log'); }
 });
 
 $('#bellBtn').addEventListener('click', () => { if (S.me && S.me.role === 'owner') go('log'); });
 
 function openMoreSheet() {
   const items = navItems().filter(i => !['home','attendance','students','money','groups'].includes(i.id));
-  openModal('المزيد', `<div class="list">${items.map(i =>
+  const wrap = openModal('المزيد', `<div class="list">${items.map(i =>
     `<div class="li click" data-nav="${i.id}"><div class="ico i-navy" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center">${ICONS[i.icon]}</div><div class="name">${i.label}</div></div>`).join('')}
     <div class="li click" data-act="logout"><div class="name" style="color:var(--red)">خروج</div></div></div>`);
+  // أي بند جوه «المزيد» يقفل الشيت أوتوماتيك (حتى لو البند فتح حاجة تانية)
+  wrap.addEventListener('click', (ev) => { if (ev.target.closest('.li.click')) setTimeout(closeModal, 0); });
 }
 
 window.VIEWS = window.VIEWS || {};
