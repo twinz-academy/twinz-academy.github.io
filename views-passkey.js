@@ -8,11 +8,14 @@
 
   function errMsg(e) {
     const m = String((e && (e.name ? e.name + ' ' : '') + (e.message || e.error_description || '')) || e || '');
+    const code = (e && (e.code || e.status || e.errcode)) ? ' [' + (e.code || e.status || e.errcode) + ']' : '';
+    if (window.__reportErr) { try { window.__reportErr('passkey: ' + m + code, e && e.stack); } catch (x) {} }
     if (/passkey_disabled|not enabled/i.test(m)) return 'البصمة مش مفعّلة على السيرفر — استخدم الباسورد';
-    if (/NotAllowed|not allowed|abort|cancel/i.test(m)) return 'مفيش بصمة متسجلة على الجهاز ده للحساب — استخدم الباسورد وسجّل بصمة من حسابك';
+    if (/NotAllowed|not allowed|abort|cancel/i.test(m)) return 'البصمة اتلغت أو الجهاز مش لاقيها — استخدم الباسورد';
     if (/not supported|SecurityError/i.test(m)) return 'المتصفح أو الجهاز مش بيدعم البصمة';
+    if (/already|exists/i.test(m)) return 'فيه بصمة مسجّلة قبل كده — سجّلها من إعدادات الجهاز أو كلّم الإدارة';
     console.warn('passkey error:', m);
-    return 'تعذر الدخول بالبصمة — استخدم الباسورد وجرب تاني';
+    return 'تعذر الدخول بالبصمة (' + (m.slice(0, 80) || 'خطأ غير معروف') + ') — استخدم الباسورد';
   }
 
   async function loginWithPasskey() {
@@ -48,7 +51,7 @@
     const wrap = document.createElement('div');
     wrap.id = 'pkLoginWrap';
     wrap.style.marginTop = '10px';
-    if (supported() && hasDevice()) {
+    if (supported()) {
       wrap.innerHTML = '<button type="button" id="pkLogin" class="btn ghost" style="width:100%">🔒 دخول بالبصمة</button>' +
         '<div class="small muted" style="margin-top:6px;text-align:center">من غير باسورد — الباسورد شغال برضه</div>';
     } else {
