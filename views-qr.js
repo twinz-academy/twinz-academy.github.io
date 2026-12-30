@@ -373,6 +373,7 @@ window.VIEWS.scan = async function (main) {
   function pushResult(r) {
     feed.unshift(r);
     const box = $('#scanFeed');
+    if (!box) return;
     const map = {
       ok: ['green', 'تم تسجيل الحضور'],
       duplicate: ['gold', 'مسح متكرر — مسجل قبل كده'],
@@ -389,7 +390,8 @@ window.VIEWS.scan = async function (main) {
           <div class="meta">${esc(l2)}${x.student ? ' · كود ' + esc(x.student.code) : ''}</div></div>
         <span class="chip ${c2}">${esc(x.time || '')}</span></div>`;
     }).join('');
-    $('#scanCount').textContent = feed.length + ' عملية';
+    const cnt = $('#scanCount');
+    if (cnt) cnt.textContent = feed.length + ' عملية';
     if (r.status === 'ok') toast('حضور: ' + name, 'ok');
     else if (r.status === 'duplicate') toast('مسح متكرر: ' + name, '');
     else toast(label + ': ' + name, 'bad');
@@ -399,8 +401,10 @@ window.VIEWS.scan = async function (main) {
     if (!isAdmin) return;
     try {
       const rows = await q(sb.from('scan_log').select('*, students(name,code)').order('created_at', { ascending: false }).limit(25));
+      const logBox = $('#scanLog');
+      if (!logBox) return;
       const map = { ok: ['green', 'حضور'], duplicate: ['gold', 'متكرر'], wrong_group: ['red', 'مجموعة غلط'], not_found: ['red', 'كود غير معروف'], inactive: ['red', 'غير نشط'] };
-      $('#scanLog').innerHTML = rows.length ? `<div class="scroll-x"><table class="table">
+      logBox.innerHTML = rows.length ? `<div class="scroll-x"><table class="table">
         <thead><tr><th>الوقت</th><th>الطالب</th><th>الكود</th><th>الحالة</th><th>الجهاز</th><th>الموظف</th></tr></thead>
         <tbody>${rows.map(r => {
           const [c, l] = map[r.status] || ['', r.status];
@@ -411,18 +415,19 @@ window.VIEWS.scan = async function (main) {
             <td class="small muted">${esc(r.device || '')}</td>
             <td class="small">${esc(r.scanned_by_name || '')}</td></tr>`;
         }).join('')}</tbody></table></div>` : '<div class="empty">مفيش عمليات مسح النهاردة</div>';
-    } catch (e) { $('#scanLog').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+    } catch (e) { const logBox = $('#scanLog'); if (logBox) logBox.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   }
 
   async function startCamera() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
       const v = $('#cam');
+      if (!v) { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } return; }
       v.srcObject = stream; v.style.display = 'block';
       await v.play();
-      $('#camHint').style.display = 'none';
-      $('#startCam').classList.add('hidden');
-      $('#stopCam').classList.remove('hidden');
+      const hintEl = $('#camHint'); if (hintEl) hintEl.style.display = 'none';
+      const scEl = $('#startCam'); if (scEl) scEl.classList.add('hidden');
+      const stEl = $('#stopCam'); if (stEl) stEl.classList.remove('hidden');
       canvas = document.createElement('canvas');
       ctx = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -446,7 +451,8 @@ window.VIEWS.scan = async function (main) {
       }
       loop();
     } catch (e) {
-      $('#camHint').textContent = 'تعذر فتح الكاميرا (' + (e.name || e.message) + ') — استخدم الماسح الضوئي أو اكتب الكود تحت.';
+      const hintEl = $('#camHint');
+      if (hintEl) hintEl.textContent = 'تعذر فتح الكاميرا (' + (e.name || e.message) + ') — استخدم الماسح الضوئي أو اكتب الكود تحت.';
       toast('الكاميرا مش متاحة', 'bad');
     }
   }
@@ -455,11 +461,11 @@ window.VIEWS.scan = async function (main) {
     rafId = null;
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null;
-    $('#cam').style.display = 'none';
-    $('#camHint').style.display = 'block';
-    $('#camHint').textContent = 'الكاميرا مقفولة';
-    $('#startCam').classList.remove('hidden');
-    $('#stopCam').classList.add('hidden');
+    const cam = $('#cam'), hint = $('#camHint'), sc = $('#startCam'), st = $('#stopCam');
+    if (cam) cam.style.display = 'none';
+    if (hint) { hint.style.display = 'block'; hint.textContent = 'الكاميرا مقفولة'; }
+    if (sc) sc.classList.remove('hidden');
+    if (st) st.classList.add('hidden');
   }
 
   let lastCode = '', lastAt = 0;
