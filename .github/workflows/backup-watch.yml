@@ -1,0 +1,75 @@
+name: Backup watchdog
+
+# يراقب نسخة توينز اليومية على GitHub:
+# - لو آخر تشغيل فشل → تنبيه
+# - لو عدّى أكتر من 48 ساعة من غير نسخة ناجحة → تنبيه
+# التنبيه بيوصل على تيليجرام (بوت توينز) وفشل الإرسال نفسه بيفشّل الوركفلو (GitHub بيبعت إيميل لصاحب الريبو).
+
+on:
+  schedule:
+    - cron: '0 9 * * *'   # كل يوم 11:00 القاهرة (بعد نسخة 3 الفجر بوقت كافي)
+  workflow_dispatch:
+    inputs:
+      force_alert:
+        description: 'ابعت تنبيه تجربة دلوقتي'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the last successful backup
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FORCE: ${{ inputs.force_alert }}
+        run: |
+          set -euo pipefail
+          if [ "${FORCE:-false}" = "true" ]; then
+            echo "alert=1" >> "$GITHUB_OUTPUT"
+            echo "reason=تجربة تنبيه (طلب يدوي)" >> "$GITHUB_OUTPUT"
+            echo "forced test alert"
+            exit 0
+          fi
+          RUNS=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$REPO/actions/workflows/db-backup.yml/runs?per_page=10")
+          LATEST_CONC=$(echo "$RUNS" | jq -r '.workflow_runs[0].conclusion // "none"')
+          LATEST_URL=$(echo "$RUNS" | jq -r '.workflow_runs[0].html_url // ""')
+          LAST_OK=$(echo "$RUNS" | jq -r '[.workflow_runs[] | select(.conclusion=="success")][0].created_at // empty')
+          echo "latest conclusion: $LATEST_CONC"
+          echo "last success: ${LAST_OK:-none}"
+          HOURS=99999
+          if [ -n "${LAST_OK:-}" ]; then
+            HOURS=$(python3 -c "import datetime,sys; t=datetime.datetime.fromisoformat('$LAST_OK'.replace('Z','+00:00')); print(int((datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()//3600))")
+          fi
+          echo "hours since last success: $HOURS"
+          if [ "$LATEST_CONC" = "failure" ]; then
+            echo "alert=1" >> "$GITHUB_OUTPUT"
+            echo "reason=آخر تشغيل للنسخة فشل ($LATEST_URL)" >> "$GITHUB_OUTPUT"
+          elif [ "$HOURS" -gt 48 ]; then
+            echo "alert=1" >> "$GITHUB_OUTPUT"
+            echo "reason=مفيش نسخة ناجحة بقالها ${HOURS} ساعة" >> "$GITHUB_OUTPUT"
+          else
+            echo "alert=0" >> "$GITHUB_OUTPUT"
+            echo "OK - last successful backup was ${HOURS}h ago"
+          fi
+
+      - name: Send the Telegram alert
+        if: steps.check.outputs.alert == '1'
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REASON: ${{ steps.check.outputs.reason }}
+        run: |
+          set -euo pipefail
+          TEXT="⚠️ توينز — النسخة الاحتياطية: ${REASON}"
+          BODY=$(jq -nc --arg c "$TG_CHAT" --arg t "$TEXT" '{chat_id:$c, text:$t}')
+          RESP=$(curl -sS -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" -H 'Content-Type: application/json' -d "$BODY")
+          echo "$RESP" | jq -e '.ok == true' > /dev/null || { echo "telegram send failed: $RESP"; exit 1; }
+          echo "alert sent"
