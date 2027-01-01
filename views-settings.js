@@ -30,7 +30,6 @@ window.VIEWS.settings = async function (main) {
     if (e.target.dataset.linkcode) { await genLinkCode(e.target.dataset.linkcode); return; }
     if (e.target.dataset.unlink) { await unlinkParent(e.target.dataset.unlink); return; }
     if (e.target.id === 'notifTest') { await notifTest(); return; }
-    if (e.target.id === 'backupNow') { await backupNow(); return; }
     if (e.target.dataset.bkdl) { await backupDownload(e.target.dataset.bkdl); return; }
     if (e.target.id === 'logoClear') { S.cache.logoNew = ''; renderLogoBox(); return; }
     if (e.target.id === 'addSubject') { addSubject(); return; }
@@ -93,7 +92,7 @@ window.VIEWS.settings = async function (main) {
       <div class="small muted" style="margin-top:8px">عشان الأيقونة تظهر على التطبيق المثبّت على الموبايل، نزّل المقاسات وابعتها ليا وأنشرها في الريبو.</div>
       <div class="divider"></div>
       <b>النسخ الاحتياطية</b>
-      <div class="small muted" style="margin:4px 0 8px">نسخة كاملة من كل بيانات السنتر بتتعمل تلقائيًا كل يوم 3 الفجر، وبنحتفظ بآخر 30 يوم. تقدر تنزّل أي نسخة عندك.</div>
+      <div class="small muted" style="margin:4px 0 8px">النسخ بتتعمل كل يوم على GitHub، وآخر 30 يوم محفوظة.</div>
       <div id="backupBox"><div class="empty">جارٍ التحميل…</div></div>
       <div class="divider"></div>
       <b>الإشعارات</b>
@@ -268,8 +267,7 @@ window.VIEWS.settings = async function (main) {
     let rows = [];
     try { rows = await callRpc('backup_list', {}); } catch (e) { rows = []; }
     if (!rows || !rows.length) {
-      box.innerHTML = `<div class="empty">مفيش نسخ لسه — دوس «خد نسخة دلوقتي».</div>
-        <button class="btn sm" id="backupNow" style="margin-top:8px">خد نسخة دلوقتي</button>`;
+      box.innerHTML = `<div class="empty">مفيش نسخ محفوظة هنا — النسخ بتتحفظ على GitHub.</div>`;
       return;
     }
     box.innerHTML = `<div class="scroll-x" style="max-height:240px;overflow:auto"><table class="table">
@@ -279,18 +277,7 @@ window.VIEWS.settings = async function (main) {
         <td class="small mono">${(Number(b.bytes) / 1024).toFixed(0)} KB</td>
         <td class="right"><button class="btn ghost sm" data-bkdl="${b.id}">تنزيل</button></td>
       </tr>`).join('')}</tbody></table></div>
-      <div class="row" style="margin-top:8px"><button class="btn sm" id="backupNow">خد نسخة دلوقتي</button>
-      <span class="small muted">${rows.length} نسخة محفوظة</span></div>`;
-  }
-
-  async function backupNow() {
-    const btn = $('#backupNow');
-    if (btn) { btn.disabled = true; btn.textContent = 'بيتعمل…'; }
-    try {
-      const r = await callRpc('backup_run_now', {});
-      toast('اتعملت نسخة ' + (r && r.bytes ? (Math.round(Number(r.bytes) / 1024) + ' KB') : ''), 'ok');
-    } catch (e) { toast(e.message, 'bad'); }
-    await loadBackups();
+      <div class="row" style="margin-top:8px"><span class="small muted">${rows.length} نسخة محفوظة</span></div>`;
   }
 
   async function backupDownload(id) {
