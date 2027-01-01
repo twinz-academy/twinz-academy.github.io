@@ -1,0 +1,41 @@
+name: _admin disable backups
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  disable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disable the two backup workflows
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for WF in db-backup.yml backup-watch.yml; do
+            CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X PUT \
+              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+              "https://api.github.com/repos/$REPO/actions/workflows/$WF/disable")
+            echo "disable $WF -> HTTP $CODE"
+          done
+          echo "--- states now:"
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$REPO/actions/workflows" \
+            | jq -r '.workflows[] | "\(.name) | \(.path) | \(.state)"'
+
+      - name: Remove this helper workflow
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          PATH_IN_REPO='.github/workflows/_admin-disable.yml'
+          SHA=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$REPO/contents/$PATH_IN_REPO" | jq -r '.sha // empty')
+          if [ -z "$SHA" ]; then echo "already gone"; exit 0; fi
+          curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$REPO/contents/$PATH_IN_REPO" \
+            -d "$(jq -nc --arg m "chore: remove admin helper" --arg s "$SHA" '{message:$m, sha:$s}')" -o /dev/null -w 'delete -> HTTP %{http_code}\n'
